@@ -284,6 +284,7 @@ type scheduledWebhookConfig struct {
 	URL           string            `json:"url"`
 	Headers       map[string]string `json:"headers"`
 	SigningSecret string            `json:"signing_secret"`
+	PayloadFormat string            `json:"payload_format"`
 }
 
 func sendScheduledWebhook(ctx context.Context, plain, subject, html, csv string) error {
@@ -296,10 +297,10 @@ func sendScheduledWebhook(ctx context.Context, plain, subject, html, csv string)
 	}
 	var b []byte
 	var err error
-	switch {
-	case isDiscordWebhookURL(cfg.URL):
+	switch resolveWebhookFormat(cfg.PayloadFormat, cfg.URL) {
+	case webhookFormatDiscord:
 		b, err = discordScheduledReportWebhookBody(subject, html, csv)
-	case isSlackIncomingWebhookURL(cfg.URL), isSlackCompatibleWebhookURL(cfg.URL):
+	case webhookFormatSlackCompatible:
 		b, err = slackScheduledReportWebhookBody(subject, html, csv)
 	default:
 		body := map[string]interface{}{

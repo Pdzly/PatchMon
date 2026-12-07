@@ -36,7 +36,9 @@ import {
 } from "../../utils/api";
 import {
 	detectWebhookFormat,
+	forcedWebhookFormat,
 	WEBHOOK_FORMATS,
+	WEBHOOK_PAYLOAD_FORMAT_OPTIONS,
 	webhookFormatLabel,
 } from "../../utils/webhookFormat";
 
@@ -282,9 +284,33 @@ const statusBadge = (status) => {
 };
 
 /* Shows which payload PatchMon will send to the webhook URL as it is typed. */
-const WebhookFormatHint = ({ url }) => {
-	const format = useMemo(() => detectWebhookFormat(url), [url]);
+const WebhookFormatHint = ({ url, payloadFormat }) => {
+	const forced = forcedWebhookFormat(payloadFormat);
+	const format = useMemo(
+		() => forced ?? detectWebhookFormat(url),
+		[forced, url],
+	);
 	const meta = webhookFormatLabel(format);
+
+	if (forced && meta) {
+		const forcedLabel =
+			WEBHOOK_PAYLOAD_FORMAT_OPTIONS.find(
+				(o) =>
+					o.value ===
+					String(payloadFormat ?? "")
+						.trim()
+						.toLowerCase(),
+			)?.label ?? meta.label;
+		return (
+			<p className="mt-1 flex items-start gap-1.5 text-xs text-secondary-500">
+				<CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-px text-success-600 dark:text-success-400" />
+				<span>
+					Always sends <span className="font-medium">{forcedLabel}</span>{" "}
+					format to this URL. {meta.detail}.
+				</span>
+			</p>
+		);
+	}
 
 	if (!meta) {
 		return (
@@ -462,7 +488,26 @@ const DestinationModal = ({
 								value={config.url || ""}
 								onChange={(e) => updateConfig("url", e.target.value)}
 							/>
-							<WebhookFormatHint url={config.url} />
+						</div>
+						<div>
+							<label className="block text-sm font-medium text-secondary-700 dark:text-white mb-1">
+								Payload format
+							</label>
+							<select
+								className={`${SELECT} min-h-[44px]`}
+								value={config.payload_format || "auto"}
+								onChange={(e) => updateConfig("payload_format", e.target.value)}
+							>
+								{WEBHOOK_PAYLOAD_FORMAT_OPTIONS.map((o) => (
+									<option key={o.value} value={o.value}>
+										{o.label}
+									</option>
+								))}
+							</select>
+							<WebhookFormatHint
+								url={config.url}
+								payloadFormat={config.payload_format}
+							/>
 						</div>
 						<div>
 							<label className="block text-sm font-medium text-secondary-700 dark:text-white mb-1">

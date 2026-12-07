@@ -95,6 +95,45 @@ function isSlackCompatible(host, path) {
 	return false;
 }
 
+/**
+ * Values for the destination's payload_format setting. "auto" (or no value)
+ * lets the server detect the format from the URL; anything else forces that
+ * format, so a Discord-style body can go to a relay or proxy on a custom URL.
+ * Mirrors resolveWebhookFormat in notification_worker.go.
+ */
+export const WEBHOOK_PAYLOAD_FORMAT_OPTIONS = [
+	{ value: "auto", label: "Auto-detect from URL" },
+	{ value: "discord", label: "Discord (embed)" },
+	{ value: "slack_compatible", label: "Slack / Mattermost / Rocket.Chat" },
+	{ value: "generic", label: "Generic JSON" },
+];
+
+const FORCED_FORMATS = {
+	discord: WEBHOOK_FORMATS.DISCORD,
+	slack_compatible: WEBHOOK_FORMATS.SLACK_COMPATIBLE,
+	slack: WEBHOOK_FORMATS.SLACK_COMPATIBLE,
+	generic: WEBHOOK_FORMATS.GENERIC,
+};
+
+/**
+ * Returns the format a forced payload_format selects, or null for "auto",
+ * an empty value or an unknown value (the server then auto-detects).
+ */
+export function forcedWebhookFormat(configured) {
+	const key = String(configured ?? "")
+		.trim()
+		.toLowerCase();
+	return FORCED_FORMATS[key] ?? null;
+}
+
+/**
+ * Returns the payload format the server will send: the forced format when one
+ * is set, otherwise the format detected from the URL (null while unparseable).
+ */
+export function resolveWebhookFormat(configured, raw) {
+	return forcedWebhookFormat(configured) ?? detectWebhookFormat(raw);
+}
+
 /** Human-readable name and one-line description for a format, or null. */
 export function webhookFormatLabel(format) {
 	return LABELS[format] ?? null;

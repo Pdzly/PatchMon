@@ -118,6 +118,37 @@ type webhookConfig struct {
 	URL           string            `json:"url"`
 	Headers       map[string]string `json:"headers"`
 	SigningSecret string            `json:"signing_secret"`
+	PayloadFormat string            `json:"payload_format"`
+}
+
+// Webhook payload formats. The empty string and "auto" pick the format from the
+// URL; any other value forces that format regardless of host, so a Discord-style
+// body can go to a relay, proxy or Discord-compatible service on a custom URL.
+const (
+	webhookFormatAuto            = "auto"
+	webhookFormatDiscord         = "discord"
+	webhookFormatSlackCompatible = "slack_compatible"
+	webhookFormatGeneric         = "generic"
+)
+
+// resolveWebhookFormat returns the payload format to send for a destination.
+// An unknown configured value falls back to auto-detection.
+func resolveWebhookFormat(configured, rawURL string) string {
+	switch strings.ToLower(strings.TrimSpace(configured)) {
+	case webhookFormatDiscord:
+		return webhookFormatDiscord
+	case webhookFormatSlackCompatible, "slack":
+		return webhookFormatSlackCompatible
+	case webhookFormatGeneric:
+		return webhookFormatGeneric
+	}
+	switch {
+	case isDiscordWebhookURL(rawURL):
+		return webhookFormatDiscord
+	case isSlackIncomingWebhookURL(rawURL), isSlackCompatibleWebhookURL(rawURL):
+		return webhookFormatSlackCompatible
+	}
+	return webhookFormatGeneric
 }
 
 func isDiscordWebhookURL(raw string) bool {
@@ -751,13 +782,11 @@ func (h *NotificationDeliverHandler) sendWebhook(ctx context.Context, plain stri
 	}
 	var b []byte
 	var err error
-	format := "generic"
-	switch {
-	case isDiscordWebhookURL(cfg.URL):
-		format = "discord"
+	format := resolveWebhookFormat(cfg.PayloadFormat, cfg.URL)
+	switch format {
+	case webhookFormatDiscord:
 		b, err = discordWebhookBody(p)
-	case isSlackIncomingWebhookURL(cfg.URL), isSlackCompatibleWebhookURL(cfg.URL):
-		format = "slack_compatible"
+	case webhookFormatSlackCompatible:
 		b, err = slackIncomingWebhookBody(p)
 	default:
 		body := map[string]interface{}{

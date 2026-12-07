@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
 	detectWebhookFormat,
+	forcedWebhookFormat,
+	resolveWebhookFormat,
 	WEBHOOK_FORMATS,
+	WEBHOOK_PAYLOAD_FORMAT_OPTIONS,
 	webhookFormatLabel,
 } from "../../utils/webhookFormat";
 
@@ -127,5 +130,42 @@ describe("webhookFormatLabel", () => {
 	it("returns null for an unknown format", () => {
 		expect(webhookFormatLabel("nope")).toBeNull();
 		expect(webhookFormatLabel(null)).toBeNull();
+	});
+});
+
+// Mirrors TestResolveWebhookFormat in
+// server-source-code/internal/queue/webhook_payload_format_test.go.
+describe("resolveWebhookFormat", () => {
+	const DISCORD_URL = "https://discord.com/api/webhooks/123/tok";
+	const SLACK_URL = "https://hooks.slack.com/services/T/B/X";
+	const CUSTOM_URL = "https://relay.example.com/notify/patchmon";
+
+	it.each([
+		["empty auto-detects discord", "", DISCORD_URL, WEBHOOK_FORMATS.DISCORD],
+		["auto auto-detects slack", "auto", SLACK_URL, WEBHOOK_FORMATS.SLACK],
+		["auto on custom URL is generic", "auto", CUSTOM_URL, WEBHOOK_FORMATS.GENERIC],
+		["forced discord on custom URL", "discord", CUSTOM_URL, WEBHOOK_FORMATS.DISCORD],
+		["forced discord is case-insensitive", " Discord ", CUSTOM_URL, WEBHOOK_FORMATS.DISCORD],
+		["forced slack_compatible on custom URL", "slack_compatible", CUSTOM_URL, WEBHOOK_FORMATS.SLACK_COMPATIBLE],
+		["slack alias", "slack", CUSTOM_URL, WEBHOOK_FORMATS.SLACK_COMPATIBLE],
+		["forced generic overrides discord host", "generic", DISCORD_URL, WEBHOOK_FORMATS.GENERIC],
+		["unknown value falls back to auto", "teams", DISCORD_URL, WEBHOOK_FORMATS.DISCORD],
+	])("%s", (_name, configured, url, want) => {
+		expect(resolveWebhookFormat(configured, url)).toBe(want);
+	});
+
+	it("forced format applies even before the URL is typed", () => {
+		expect(resolveWebhookFormat("discord", "")).toBe(WEBHOOK_FORMATS.DISCORD);
+		expect(resolveWebhookFormat("auto", "")).toBeNull();
+	});
+
+	it("every selectable option is either auto or a forced format", () => {
+		for (const o of WEBHOOK_PAYLOAD_FORMAT_OPTIONS) {
+			if (o.value === "auto") {
+				expect(forcedWebhookFormat(o.value)).toBeNull();
+			} else {
+				expect(forcedWebhookFormat(o.value)).not.toBeNull();
+			}
+		}
 	});
 });

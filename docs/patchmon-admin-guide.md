@@ -3900,7 +3900,7 @@ PatchMon 2.0 ships four destination channel types. The list is fixed in the serv
 
 | Channel | Value | What it does |
 |---------|-------|--------------|
-| **Webhook** | `webhook` | HTTP POST of a JSON payload to any URL. Generic by default; Discord, Slack, Mattermost and Rocket.Chat webhook URLs are auto-detected and formatted with the appropriate rich payload. |
+| **Webhook** | `webhook` | HTTP POST of a JSON payload to any URL. Generic by default; Discord, Slack, Mattermost and Rocket.Chat webhook URLs are auto-detected and formatted with the appropriate rich payload, or the format can be set per destination. |
 | **Email** | `email` | SMTP delivery to one or more recipients, with HTML body and an optional attachment for scheduled reports. |
 | **ntfy** | `ntfy` | Push notification via [ntfy.sh](https://ntfy.sh) or a self-hosted ntfy server. |
 | **Internal Alerts** | `internal` | Built-in destination that drops events into the **Alerts** tab. You cannot create or delete this one; it is created automatically and can only be enabled or disabled. |
@@ -3925,11 +3925,12 @@ A successfully-created destination shows up in the destinations table with its c
 
 #### Webhook
 
-Pick this for **generic JSON webhooks, Discord, Slack, Mattermost or Rocket.Chat**. Discord, Slack, Mattermost and Rocket.Chat URLs are auto-detected and sent rich payloads; other URLs receive a generic JSON body.
+Pick this for **generic JSON webhooks, Discord, Slack, Mattermost or Rocket.Chat**. Discord, Slack, Mattermost and Rocket.Chat URLs are auto-detected and sent rich payloads; other URLs receive a generic JSON body unless you pick a **Payload format**.
 
 | Field | Required | Notes |
 |-------|:--------:|-------|
 | **Webhook URL** | Yes | Full HTTPS URL. Discord: `https://discord.com/api/webhooks/...`. Slack: `https://hooks.slack.com/services/...`. Mattermost: `https://your-mattermost/hooks/...`. Generic: any endpoint that accepts `POST` with `Content-Type: application/json`. |
+| **Payload format** | No | `Auto-detect from URL` (default), `Discord (embed)`, `Slack / Mattermost / Rocket.Chat` or `Generic JSON`. Anything other than auto sends that format to any URL, for example a Discord embed to a relay, a proxy or a Discord-compatible service on your own domain. Stored as `payload_format` (`auto`, `discord`, `slack_compatible`, `generic`) in the destination config. |
 | **Signing secret** | No | Optional HMAC secret. When set, each webhook is signed with SHA-256 over the payload; the signature is sent in a header so the receiver can verify authenticity. |
 
 > **Mattermost and Rocket.Chat.** Both are self-hosted on your own domain, so PatchMon cannot detect them by hostname. It detects them by the `/hooks/<token>` path that both use for incoming webhooks, and sends the Slack-compatible payload they expect. A URL such as `https://chat.example.com/hooks/xxxgeneratedkeyxxx` is matched, and so is one behind a subpath proxy, for example `https://example.com/mattermost/hooks/xxxgeneratedkeyxxx`. The match requires one or two long opaque tokens after `/hooks/`, so an automation platform that happens to use a `/hooks/` path for routing (a Zapier catch hook, for example) is not mistaken for a chat server and keeps the generic body. Jira and Confluence automation URLs on `automation.atlassian.com` are excluded by name, because they are shaped like a chat webhook but are consumed as structured data.
@@ -4225,7 +4226,7 @@ level=DEBUG msg="webhook dispatch" destination_id=... event_type=host_down
 
 | Field | Meaning |
 |-------|---------|
-| `format` | `discord`, `slack_compatible` or `generic`. This is the payload shape that was sent, so it tells you whether auto-detection recognised your receiver. |
+| `format` | `discord`, `slack_compatible` or `generic`. This is the payload shape that was sent, so it tells you whether auto-detection recognised your receiver, or that the destination's payload format setting was applied. |
 | `host` | Host of the destination URL. The path is deliberately omitted because it carries the webhook's secret token. |
 | `body_bytes` | Size of the JSON body, useful when a receiver enforces a size limit. |
 | `signed` | Whether an HMAC signature header was attached. |
